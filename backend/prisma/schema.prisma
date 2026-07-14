@@ -1,0 +1,144 @@
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  SALES_PERSON
+}
+
+enum IndentStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  agentId   String   @unique
+  name      String
+  password  String
+  role      Role
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  auditLogs AuditLog[]
+}
+
+model SalesAgentMaster {
+  agentId     String   @id
+  name        String
+  designation String
+  doj         DateTime
+  phone       String?
+  status      String   @default("ACTIVE")
+  remarks     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UnitMaster {
+  id       String @id @default(uuid())
+  unitName String
+  unitCode String @unique
+  indents  SalesIndent[]
+}
+
+model PartyMaster {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  gst       String?
+  address   String
+  state     String
+  phone     String?
+  email     String?
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  indents   SalesIndent[]
+}
+
+model ItemGroupMaster {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  status      String   @default("ACTIVE")
+  items       ItemMaster[]
+  indentItems SalesIndentItem[]
+}
+
+model ItemMaster {
+  id          String          @id @default(uuid())
+  name        String
+  code        String?         @unique
+  groupId     String?
+  group       ItemGroupMaster? @relation(fields: [groupId], references: [id])
+  brand       String?
+  status      String          @default("ACTIVE")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  indentItems SalesIndentItem[]
+}
+
+model SalesIndent {
+  id            String       @id @default(uuid())
+  voucherNo     String       @unique
+  unitId        String
+  unit          UnitMaster   @relation(fields: [unitId], references: [id])
+  indentDate    DateTime     @default(now())
+  partyId       String
+  party         PartyMaster  @relation(fields: [partyId], references: [id])
+  address       String
+  state         String
+  gst           String
+  companyName   String?      // pre-defined or custom company name
+  agentId       String
+  agentName     String
+  designation   String
+  team          String?
+  brand         String?
+  gradeSegment  String?
+  tons          Float        @default(0.0)
+  remarks       String?
+  status        IndentStatus @default(DRAFT)
+  createdBy     String
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  
+  items         SalesIndentItem[]
+}
+
+model SalesIndentItem {
+  id        String          @id @default(uuid())
+  indentId  String
+  indent    SalesIndent     @relation(fields: [indentId], references: [id], onDelete: Cascade)
+  groupId   String
+  group     ItemGroupMaster @relation(fields: [groupId], references: [id])
+  itemId    String
+  item      ItemMaster      @relation(fields: [itemId], references: [id])
+  qtyNos    Int
+  qtySqm    Float
+  thickness Float?
+  length    Float?
+  breadth   Float?
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  username  String
+  action    String
+  timestamp DateTime @default(now())
+  ipAddress String
+  oldValue  String?  @db.Text
+  newValue  String?  @db.Text
+}
